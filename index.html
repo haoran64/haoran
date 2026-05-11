@@ -1,0 +1,237 @@
+<!DOCTYPE html><html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>网页射击游戏</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }body {
+  overflow: hidden;
+  background: #111;
+}
+
+canvas {
+  display: block;
+  background: linear-gradient(to bottom, #1e3c72, #2a5298);
+}
+
+#ui {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  color: white;
+  font-size: 22px;
+  z-index: 10;
+}
+
+#tips {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  background: rgba(0,0,0,0.4);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+  </style>
+</head>
+<body>
+  <div id="ui">分数: <span id="score">0</span></div>
+  <div id="tips">WASD移动｜鼠标瞄准｜左键射击</div>
+  <canvas id="game"></canvas>  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const scoreEl = document.getElementById('score');
+
+    let score = 0;
+    let mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+
+    const keys = {};
+
+    const player = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      radius: 20,
+      speed: 5,
+      color: '#00ff99'
+    };
+
+    const bullets = [];
+    const enemies = [];
+
+    document.addEventListener('keydown', e => {
+      keys[e.key.toLowerCase()] = true;
+    });
+
+    document.addEventListener('keyup', e => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    canvas.addEventListener('click', () => {
+      shoot();
+    });
+
+    function shoot() {
+      const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+      bullets.push({
+        x: player.x,
+        y: player.y,
+        radius: 6,
+        speed: 10,
+        dx: Math.cos(angle),
+        dy: Math.sin(angle),
+        color: '#ffff00'
+      });
+    }
+
+    function spawnEnemy() {
+      const side = Math.floor(Math.random() * 4);
+      let x, y;
+
+      if (side === 0) {
+        x = 0;
+        y = Math.random() * canvas.height;
+      } else if (side === 1) {
+        x = canvas.width;
+        y = Math.random() * canvas.height;
+      } else if (side === 2) {
+        x = Math.random() * canvas.width;
+        y = 0;
+      } else {
+        x = Math.random() * canvas.width;
+        y = canvas.height;
+      }
+
+      enemies.push({
+        x,
+        y,
+        radius: 18,
+        speed: 2 + Math.random() * 1.5,
+        color: '#ff4444'
+      });
+    }
+
+    setInterval(spawnEnemy, 900);
+
+    function update() {
+      if (keys['w']) player.y -= player.speed;
+      if (keys['s']) player.y += player.speed;
+      if (keys['a']) player.x -= player.speed;
+      if (keys['d']) player.x += player.speed;
+
+      player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+      player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+      bullets.forEach((bullet, index) => {
+        bullet.x += bullet.dx * bullet.speed;
+        bullet.y += bullet.dy * bullet.speed;
+
+        if (
+          bullet.x < 0 ||
+          bullet.x > canvas.width ||
+          bullet.y < 0 ||
+          bullet.y > canvas.height
+        ) {
+          bullets.splice(index, 1);
+        }
+      });
+
+      enemies.forEach((enemy, enemyIndex) => {
+        const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+
+        enemy.x += Math.cos(angle) * enemy.speed;
+        enemy.y += Math.sin(angle) * enemy.speed;
+
+        const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+
+        if (distToPlayer < player.radius + enemy.radius) {
+          alert('游戏结束！\n你的分数：' + score);
+          location.reload();
+        }
+
+        bullets.forEach((bullet, bulletIndex) => {
+          const dist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+
+          if (dist < bullet.radius + enemy.radius) {
+            bullets.splice(bulletIndex, 1);
+            enemies.splice(enemyIndex, 1);
+            score += 10;
+            scoreEl.textContent = score;
+          }
+        });
+      });
+    }
+
+    function drawPlayer() {
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+      ctx.fillStyle = player.color;
+      ctx.fill();
+
+      const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.lineTo(
+        player.x + Math.cos(angle) * 35,
+        player.y + Math.sin(angle) * 35
+      );
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+
+    function drawBullets() {
+      bullets.forEach(bullet => {
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+        ctx.fillStyle = bullet.color;
+        ctx.fill();
+      });
+    }
+
+    function drawEnemies() {
+      enemies.forEach(enemy => {
+        ctx.beginPath();
+        ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+        ctx.fillStyle = enemy.color;
+        ctx.fill();
+      });
+    }
+
+    function gameLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      update();
+      drawPlayer();
+      drawBullets();
+      drawEnemies();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+  </script></body>
+</html>
